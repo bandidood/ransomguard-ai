@@ -1,0 +1,55 @@
+version: '3.8'
+
+services:
+  ransomguard-api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: ransomguard-api
+    ports:
+      - "5000:5000"
+    environment:
+      - API_HOST=0.0.0.0
+      - API_PORT=5000
+      - DEBUG=false
+    volumes:
+      - ./models:/app/models
+      - ./data:/app/data
+      - ./logs:/app/logs
+    restart: unless-stopped
+    networks:
+      - ransomguard-network
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:5000/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
+
+  ransomguard-monitor:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: ransomguard-monitor
+    command: python src/agents/monitor.py
+    environment:
+      - PYTHONUNBUFFERED=1
+    volumes:
+      - ./data:/app/data
+      - ./logs:/app/logs
+      - ${HOME}/Documents:/monitored/documents:ro
+      - ${HOME}/Desktop:/monitored/desktop:ro
+    restart: unless-stopped
+    networks:
+      - ransomguard-network
+    depends_on:
+      - ransomguard-api
+
+networks:
+  ransomguard-network:
+    driver: bridge
+
+volumes:
+  models-volume:
+  data-volume:
+  logs-volume:
